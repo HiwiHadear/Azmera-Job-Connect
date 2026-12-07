@@ -22,6 +22,13 @@
       "when": 1793685349387,
       "tag": "0002_employer_profiles_and_owned_vacancies",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796641134725,
+      "tag": "0003_tighten_company_reads_and_resume_uploads",
+      "breakpoints": true
     }
   ]
 }
