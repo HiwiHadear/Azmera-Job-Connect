@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type ReactNode } from "react";
-import { Building2, Plus, Pencil, Trash2, ExternalLink, LogOut, Briefcase, Save } from "lucide-react";
+import { Building2, Inbox, Plus, Pencil, Trash2, ExternalLink, LogOut, Briefcase, Save } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CompanyLogo } from "@/components/CompanyLogo";
+import { EmployerApplications } from "@/components/EmployerApplications";
 import { supabase } from "@/integrations/supabase/client";
 import { getEmployerWorkspace, saveEmployerProfile, saveEmployerVacancy, deleteEmployerVacancy } from "@/lib/employer.functions";
 import { employerProfileSchema, employerVacancySchema } from "@/lib/employer";
@@ -24,7 +25,7 @@ export const Route = createFileRoute("/_authenticated/employer")({
   loader: ({ context }) => context.queryClient.ensureQueryData(workspaceOptions()),
   head: () => ({ meta: [
     { title: "Employer workspace — Azmera Jobs" },
-    { name: "description", content: "Manage your company profile and vacancies with your own application form." },
+    { name: "description", content: "Manage your company profile, vacancies and the applications you receive." },
     { property: "og:title", content: "Employer workspace — Azmera Jobs" },
     { property: "og:description", content: "Publish your company’s vacancies on Azmera Jobs." },
     { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" },
@@ -45,6 +46,7 @@ function EmployerPage() {
     await qc.invalidateQueries({ queryKey: ["employer-workspace"] });
     await qc.invalidateQueries({ queryKey: ["jobs"] });
     await qc.invalidateQueries({ queryKey: ["job"] });
+    await qc.invalidateQueries({ queryKey: ["employer-applications"] });
   };
   async function profileSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -72,7 +74,7 @@ function EmployerPage() {
       <div className="flex gap-2">{data.isAdmin && <Button asChild variant="outline"><Link to="/admin">Admin dashboard</Link></Button>}<Button variant="ghost" onClick={signOut}><LogOut className="h-4 w-4" /> Sign out</Button></div>
     </div>
     <Tabs value={tab} onValueChange={setTab}>
-      <TabsList className="mb-6"><TabsTrigger value="vacancies"><Briefcase className="mr-2 h-4 w-4" />Vacancies</TabsTrigger><TabsTrigger value="profile"><Building2 className="mr-2 h-4 w-4" />Company profile</TabsTrigger></TabsList>
+      <TabsList className="mb-6"><TabsTrigger value="vacancies"><Briefcase className="mr-2 h-4 w-4" />Vacancies</TabsTrigger><TabsTrigger value="applications"><Inbox className="mr-2 h-4 w-4" />Applications</TabsTrigger><TabsTrigger value="profile"><Building2 className="mr-2 h-4 w-4" />Company profile</TabsTrigger></TabsList>
       <TabsContent value="profile">
         <form onSubmit={profileSubmit} className="grid max-w-3xl gap-5 sm:grid-cols-2">
           <Field label="Company name" name="name"><Input id="name" name="name" required maxLength={160} defaultValue={data.company?.name} /></Field>
@@ -83,6 +85,7 @@ function EmployerPage() {
           <div className="sm:col-span-2"><Button type="submit" disabled={busy}><Save className="h-4 w-4" />{busy ? "Saving…" : "Save profile"}</Button></div>
         </form>
       </TabsContent>
+      <TabsContent value="applications"><EmployerApplications /></TabsContent>
       <TabsContent value="vacancies">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-4"><h2 className="text-xl font-bold">Your vacancies <span className="ml-2 text-base font-normal text-muted-foreground">{data.jobs.length}</span></h2><Button disabled={!data.company} onClick={() => setEditing({})}><Plus className="h-4 w-4" />Post vacancy</Button></div>
         {!data.company ? <div className="border-y py-12"><h3 className="text-lg font-semibold">Create your company profile first</h3><Button variant="outline" className="mt-4" onClick={() => setTab("profile")}>Company profile</Button></div> : data.jobs.length === 0 ? <div className="border-y py-12"><Briefcase className="mb-4 h-8 w-8 text-primary" /><h3 className="text-lg font-semibold">No vacancies yet</h3></div> : <div className="divide-y border-y">
@@ -104,6 +107,7 @@ function Field({ label, name, full, children }: { label: string; name: string; f
 function VacancyDialog({ job, categories, onClose, onSaved }: { job: Partial<Vacancy>; categories: Workspace["categories"]; onClose: () => void; onSaved: () => Promise<void> }) {
   const save = useServerFn(saveEmployerVacancy);
   const [busy, setBusy] = useState(false);
+  const [method, setMethod] = useState<"form" | "link">(job.external_url ? "link" : "form");
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const values = Object.fromEntries(new FormData(e.currentTarget));
@@ -118,7 +122,11 @@ function VacancyDialog({ job, categories, onClose, onSaved }: { job: Partial<Vac
   return <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"><DialogHeader><DialogTitle>{job.id ? "Edit vacancy" : "Post vacancy"}</DialogTitle></DialogHeader>
     <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
       <Field label="Job title" name="title" full><Input id="title" name="title" required maxLength={160} defaultValue={job.title} /></Field>
-      <Field label="Application form link" name="external_url" full><Input id="external_url" name="external_url" type="url" required maxLength={2048} placeholder="https://" defaultValue={job.external_url ?? ""} /></Field>
+      <fieldset className="space-y-2 sm:col-span-2"><legend className="text-sm font-medium">How should people apply?</legend>
+        <label className="flex items-start gap-2 text-sm"><input type="radio" name="apply_method" value="form" checked={method === "form"} onChange={() => setMethod("form")} className="mt-1" /><span><strong>Azmera Jobs application form</strong><br /><span className="text-muted-foreground">Applicants send their details, CV and documents here; you review them in the Applications tab.</span></span></label>
+        <label className="flex items-start gap-2 text-sm"><input type="radio" name="apply_method" value="link" checked={method === "link"} onChange={() => setMethod("link")} className="mt-1" /><span><strong>My own application link</strong></span></label>
+      </fieldset>
+      {method === "link" && <Field label="Application form link" name="external_url" full><Input id="external_url" name="external_url" type="url" required maxLength={2048} placeholder="https://" defaultValue={job.external_url ?? ""} /></Field>}
       <Field label="Location" name="location"><Input id="location" name="location" maxLength={160} defaultValue={job.location ?? ""} /></Field>
       <Field label="Category" name="category_id"><select id="category_id" name="category_id" defaultValue={job.category_id ?? ""} className={selectClass}><option value="">Select category</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
       {[{ name: "employment_type", label: "Employment type", choices: EMPLOYMENT_TYPES, value: job.employment_type ?? "Full-Time" }, { name: "work_mode", label: "Work mode", choices: WORK_MODES, value: job.work_mode ?? "On-Site" }, { name: "experience_level", label: "Experience level", choices: EXPERIENCE_LEVELS, value: job.experience_level ?? "Intermediate" }].map((f) => <Field key={f.name} label={f.label} name={f.name}><select id={f.name} name={f.name} defaultValue={f.value} className={selectClass}>{f.choices.map((choice) => <option key={choice}>{choice}</option>)}</select></Field>)}

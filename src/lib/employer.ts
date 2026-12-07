@@ -30,6 +30,11 @@ export const employerVacancySchema = z.object({
   responsibilities: z.string().trim().max(10000),
   qualifications: z.string().trim().max(10000),
   experience: z.string().trim().max(5000),
-  external_url: webLink,
+  apply_method: z.enum(["form", "link"]).default("form"),
+  external_url: z.union([z.literal(""), webLink]).optional().transform((v) => v || null),
   status: z.enum(["draft", "published", "closed"]),
-}).refine((v) => v.salary_min === null || v.salary_max === null || v.salary_min <= v.salary_max, { message: "Maximum salary must be at least the minimum", path: ["salary_max"] });
+}).refine((v) => v.apply_method === "form" || v.external_url !== null, { message: "Enter your application form link", path: ["external_url"] })
+  .transform(({ apply_method, ...v }) => ({ ...v, external_url: apply_method === "form" ? null : v.external_url }))
+  .refine((v) => v.salary_min === null || v.salary_max === null || v.salary_min <= v.salary_max, { message: "Maximum salary must be at least the minimum", path: ["salary_max"] });
+export const APPLICATION_STATUSES = ["new", "reviewing", "shortlisted", "rejected", "hired"] as const;
+export const applicationStatusSchema = z.object({ id: z.string().uuid(), status: z.enum(APPLICATION_STATUSES) });

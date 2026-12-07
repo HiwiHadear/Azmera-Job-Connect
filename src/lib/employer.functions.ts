@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { employerProfileSchema, employerVacancySchema } from "./employer";
+import { employerProfileSchema, employerVacancySchema, applicationStatusSchema } from "./employer";
 import { z } from "zod";
 
 export const getEmployerWorkspace = createServerFn({ method: "GET" })
@@ -59,4 +59,34 @@ export const deleteEmployerVacancy = createServerFn({ method: "POST" })
     const result = await context.supabase.from("jobs").delete().eq("id", data.id).eq("company_id", company.data.id).select("id").single();
     if (result.error) throw new Error("Could not delete vacancy");
     return { deleted: true };
+  });
+export const getEmployerApplications = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const company = await context.supabase.from("companies").select("id").eq("owner_id", context.userId).maybeSingle();
+    if (company.error) throw new Error("Could not load applications");
+    if (!company.data) return [];
+    const res = await context.supabase.from("applications")
+      .select("id,job_id,full_name,email,phone,cover_letter,cv_path,document_paths,status,created_at,jobs!inner(title,company_id)")
+      .eq("jobs.company_id", company.data.id).order("created_at", { ascending: false });
+    if (res.error) throw new Error("Could not load applications");
+    return res.data.map(({ jobs, ...a }) => ({ ...a, job_title: jobs.title }));
+  });
+
+export const updateApplicationStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => applicationStatusSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const res = await context.supabase.from("applications").update({ status: data.status }).eq("id", data.id).select("id").single();
+    if (res.error) throw new Error("Could not update application");
+    return { updated: true };
+  });
+
+export const getApplicationFileUrl = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ path: z.string().regex(/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.[a-z]{3,4}$/i) }).parse(input))
+  .handler(async ({ data, context }) => {
+    const res = await context.supabase.storage.from("resumes").createSignedUrl(data.path, 300);
+    if (res.error || !res.data) throw new Error("Could not open file");
+    return { url: res.data.signedUrl };
   });
