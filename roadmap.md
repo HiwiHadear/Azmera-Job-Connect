@@ -19,3 +19,9 @@
 # Real company logos
 - [x] Replace AI-generated sample logos with employer-provided logo links; show initials when none.
 - [x] Add logo link field to employer profile with validation and tests.
+
+# Portable branding export
+- [x] Package original branding images at their existing URLs in exported static output.
+- [x] Check exported images in a browser without Lovable's asset proxy.
+- [x] Document Vercel's server deployment requirement.
+- [ ] Check the live Vercel site (waiting for its full website address).
