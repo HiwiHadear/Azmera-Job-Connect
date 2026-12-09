@@ -25,3 +25,6 @@
 - [x] Check exported images in a browser without Lovable's asset proxy.
 - [x] Document Vercel's server deployment requirement.
 - [ ] Check the live Vercel site (waiting for its full website address).
+
+# Logo on every host
+- [x] Serve the Azmera logos from the site's own files (public/brand) instead of the Lovable-only image path.
