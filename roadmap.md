@@ -28,3 +28,6 @@
 
 # Logo on every host
 - [x] Serve the Azmera logos from the site's own files (public/brand) instead of the Lovable-only image path.
+
+# Vercel dashboard
+- [ ] Dashboard on Vercel: needs server deployment + environment settings (waiting on user's Vercel setup / site address).
